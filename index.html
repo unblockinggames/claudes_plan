@@ -7,7 +7,7 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
 canvas{display:block}.card{background:var(--pn);border:1px solid rgba(107,211,58,.35);border-radius:12px;padding:10px 14px;font-size:13px;line-height:1.6}
 .card b{color:var(--ac)}kbd{background:rgba(255,255,255,.14);border-radius:4px;padding:1px 6px;font-family:inherit}
-#hud{position:fixed;left:12px;top:12px;pointer-events:none}#hint{position:fixed;left:50%;bottom:36px;transform:translateX(-50%);display:none;pointer-events:none}
+#hud,#hint{display:none!important}
 #start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,11,15,.72);cursor:pointer;text-align:center}
 #start h1{margin:0 0 8px;font-size:40px;color:var(--ac)}#start p{margin:4px 0}
 #pc{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}
@@ -18,8 +18,6 @@ button.on,button:hover{background:var(--ac);color:#0a1a0d}#body{padding:14px;min
 input[type=text]{background:#08120b;color:var(--fg);border:1px solid #2f5a39;border-radius:8px;padding:6px 10px}
 .sw{width:30px;height:30px;border-radius:8px;border:2px solid #fff3;padding:0}
 </style></head><body>
-<div id="hud" class="card"><b>GILLA</b> · PC mode<br><kbd>WASD</kbd> move · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump<br><kbd>Left</kbd>/<kbd>Right click</kbd> swing that arm<br><kbd>C</kbd> or <kbd>E</kbd> at the desk: computer · <kbd>F</kbd> flip facing<br><span id="ns">Offline</span></div>
-<div id="hint" class="card">Press <kbd>E</kbd> to use the computer</div>
 <div id="start"><div><h1>GILLA</h1><p>Click to play</p><p style="opacity:.6;font-size:13px" id="status">Loading model…</p></div></div>
 <div id="pc"><div id="win"><div id="bar"><span>GILLA OS</span><button data-t="p" class="on">Profile</button><button data-t="s">Servers</button><button data-t="g">Settings</button><button id="x">✕</button></div>
 <div id="body">
@@ -52,7 +50,7 @@ const CP=new V3(0,0,-9);
 {const g=new THREE.Group(),mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.7});
  const desk=new THREE.Mesh(new THREE.BoxGeometry(4,1.2,1.8),mat(0x6b4a2b));desk.position.y=.6;
  const mon=new THREE.Mesh(new THREE.BoxGeometry(2.6,1.7,.2),mat(0x15191f));mon.position.set(0,2.05,-.3);
- const cv=document.createElement('canvas');cv.width=512;cv.height=320;const x=cv.getContext('2d');x.fillStyle='#07130a';x.fillRect(0,0,512,320);x.fillStyle='#6bd33a';x.font='bold 54px monospace';x.textAlign='center';x.fillText('GILLA OS',256,130);x.font='28px monospace';x.fillText('press E',256,200);
+ const cv=document.createElement('canvas');cv.width=512;cv.height=320;const x=cv.getContext('2d');x.fillStyle='#07130a';x.fillRect(0,0,512,320);x.fillStyle='#6bd33a';x.font='bold 54px monospace';x.textAlign='center';x.fillText('GILLA OS',256,130);x.font='28px monospace';x.fillText('walk close + press E',256,200);
  const scr=new THREE.Mesh(new THREE.PlaneGeometry(2.4,1.5),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)}));scr.position.set(0,2.05,-.19);scr.rotation.y=Math.PI;
  g.add(desk,mon,scr);g.position.copy(CP);g.rotation.y=Math.PI;g.children.forEach(c=>c.castShadow=true);scene.add(g);blocks.push({x:CP.x,z:CP.z,hw:2.6,hd:1.5});}
 // model
@@ -83,7 +81,7 @@ function mkPlayer(name){const g=new THREE.Group(),rig=new THREE.Group(),u={t:{va
   const x=p.cv.getContext('2d');x.clearRect(0,0,256,64);x.fillStyle='#0009';x.fillRect(0,8,256,48);x.fillStyle='#fff';x.font='bold 30px sans-serif';x.textAlign='center';x.fillText(n,128,44);p.tex.needsUpdate=true;};
  p.setCol=c=>{if(c===p.col)return;p.col=c;if(c){u.t.value.set(c);u.m.value=1;}else u.m.value=0;};scene.add(g);return p;}
 // state
-let me=null,ready=false,cOpen=false,yaw=0,pitch=.35,dist=9,flip=0,sens=.0025,faceAng=0,vy=0,ground0=true,t=0,mL=false,mR=false;const keys={};
+let me=null,ready=false,cOpen=false,yaw=0,pitch=.35,dist=9,sens=.0025,faceAng=0,vy=0,ground0=true,t=0,mL=false,mR=false;const keys={};
 const prof={name:'Gilla',col:''};try{Object.assign(prof,JSON.parse(localStorage.getItem('gilla')||'{}'));}catch(e){}
 function save(){try{localStorage.setItem('gilla',JSON.stringify(prof));}catch(e){}}
 function applyProf(){if(!me)return;me.setCol(prof.col);me.setName(prof.name);}
@@ -100,7 +98,7 @@ function closePC(){cOpen=false;$('pc').style.display='none';$('start').style.dis
 $('x').onclick=closePC;
 // networking (WebRTC via PeerJS, host relays)
 let peer=null,conns=[],hostConn=null,isHost=false;const remotes={},bannedPeers=new Set();
-const ns=s=>{$('ns').textContent=$('st').textContent=s;};
+const ns=s=>{$('st').textContent=s;if($('ns'))$('ns').textContent=s;};
 function rmRemote(k){const r=remotes[k];if(r){scene.remove(r.g);delete remotes[k];}}
 function leave(){try{peer&&peer.destroy();}catch(e){}peer=null;conns=[];hostConn=null;isHost=false;Object.keys(remotes).forEach(rmRemote);ns('Offline');if(typeof refreshAdminPlayers==='function')refreshAdminPlayers();}
 function bcast(d,except){conns.forEach(c=>{if(c.open&&c!==except)try{c.send(d);}catch(e){}});}
@@ -128,7 +126,7 @@ setInterval(()=>{if(!me||!(isHost||(hostConn&&hostConn.open)))return;const s={x:
 const dom=renderer.domElement,start=$('start');
 start.onclick=()=>dom.requestPointerLock();
 document.addEventListener('pointerlockchange',()=>{if(cOpen)return;start.style.display=document.pointerLockElement===dom?'none':'flex';});
-addEventListener('keydown',e=>{if(cOpen){if(e.code==='Escape')closePC();return;}keys[e.code]=true;if(e.code==='KeyF')flip=flip?0:Math.PI;if(e.code==='KeyC'||(e.code==='KeyE'&&near))openPC();if(e.code==='Space')e.preventDefault();});
+addEventListener('keydown',e=>{if(cOpen){if(e.code==='Escape')closePC();return;}keys[e.code]=true;if(e.code==='KeyE'&&near)openPC();if(e.code==='Space')e.preventDefault();});
 addEventListener('keyup',e=>keys[e.code]=false);
 addEventListener('mousedown',e=>{if(document.pointerLockElement!==dom)return;if(e.button===0)mL=true;if(e.button===2)mR=true;});
 addEventListener('mouseup',e=>{if(e.button===0)mL=false;if(e.button===2)mR=false;});addEventListener('contextmenu',e=>e.preventDefault());
@@ -140,13 +138,13 @@ function step(){const dt=Math.min(clock.getDelta(),.05);t+=dt;
  if(ready){const P=me.g;let f=(keys.KeyW?1:0)-(keys.KeyS?1:0),r=(keys.KeyD?1:0)-(keys.KeyA?1:0);const moving=!!(f||r),run=keys.ShiftLeft||keys.ShiftRight,sp=run?14:7;
   if(moving){const l=Math.hypot(f,r);f/=l;r/=l;const dx=(-Math.sin(yaw)*f+Math.cos(yaw)*r)*sp*dt,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*r)*sp*dt,ok=(x,z)=>!blocks.some(b=>Math.abs(x-b.x)<b.hw&&Math.abs(z-b.z)<b.hd);
    if(ok(P.position.x+dx,P.position.z))P.position.x+=dx;if(ok(P.position.x,P.position.z+dz))P.position.z+=dz;
-   let d=Math.atan2(dx,dz)+flip-faceAng;d=Math.atan2(Math.sin(d),Math.cos(d));faceAng+=d*Math.min(1,dt*10);}
+   let d=Math.atan2(dx,dz)-faceAng;d=Math.atan2(Math.sin(d),Math.cos(d));faceAng+=d*Math.min(1,dt*10);}
   if(keys.Space&&ground0){vy=9;ground0=false;}vy-=24*dt;P.position.y+=vy*dt;if(P.position.y<=0){P.position.y=0;vy=0;ground0=true;}
   P.position.x=Math.max(-290,Math.min(290,P.position.x));P.position.z=Math.max(-290,Math.min(290,P.position.z));
   const k=moving&&ground0?1:0,fr=run?13:9,sw=Math.sin(t*fr);me.rig.rotation.y=faceAng;me.rig.position.y=Math.abs(sw)*.18*k;me.rig.rotation.z=sw*.07*k;me.rig.rotation.x=.08*k;
-  const idle=Math.sin(t*2)*.05,air=ground0?0:.6;armL=(sw*(run?1.1:.8))*k+idle+air;armR=-(sw*(run?1.1:.8))*k+idle+air;
+  const idle=Math.sin(t*2)*.05,air=ground0?0:.6;armL=(sw*(run?1.55:1.25))*k+idle+air;armR=-(sw*(run?1.55:1.25))*k+idle+air;
   if(mL)armL=1.1*Math.sin(t*12)+.3;if(mR)armR=1.1*Math.sin(t*12+.0)+.3;me.arm('L',armL);me.arm('R',armR);
-  near=!cOpen&&Math.hypot(P.position.x-CP.x,P.position.z-CP.z)<6;$('hint').style.display=near?'block':'none';
+  near=!cOpen&&Math.hypot(P.position.x-CP.x,P.position.z-CP.z)<6;
   const tx=P.position.x,ty=P.position.y+2,tz=P.position.z;camera.position.set(tx+Math.sin(yaw)*Math.cos(pitch)*dist,ty+Math.sin(pitch)*dist,tz+Math.cos(yaw)*Math.cos(pitch)*dist);camera.lookAt(tx,ty,tz);sun.position.set(tx+40,70,tz+25);sun.target.position.set(tx,0,tz);
   for(const k2 in remotes){const R=remotes[k2],s=R.tx;if(!s)continue;R.g.position.lerp(new V3(s.x,s.y,s.z),Math.min(1,dt*12));let d=s.r-R.rig.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));R.rig.rotation.y+=d*Math.min(1,dt*12);R.arm('L',s.l||0);R.arm('R',s.a||0);}}
  renderer.render(scene,camera);requestAnimationFrame(step);}
